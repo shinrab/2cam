@@ -5,7 +5,9 @@ from config import DB_PATH
 from contextlib import closing
 
 def connect():
-    return sqlite3.connect(DB_PATH, timeout=10)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    return conn
 
 
 # =========================
@@ -14,6 +16,7 @@ def init_db():
 
     conn = connect()
     cur = conn.cursor()
+    cur.execute("PRAGMA journal_mode = WAL;")
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS inside_people (

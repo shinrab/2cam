@@ -4,13 +4,13 @@ import time
 from contextlib import closing
 from config import REFRESH_SECONDS
 from datetime import datetime
-from database import DB_PATH, init_db
+from database import DB_PATH, init_db, connect
 
 def fmt(x):
     return '-' if x is None else f'{x:.3f}'
 
 def show():
-    with closing(sqlite3.connect(DB_PATH, timeout=10)) as conn:
+    with closing(connect()) as conn:
         conn.row_factory = sqlite3.Row
         inside = conn.execute('SELECT person_id, entry_time FROM inside_people ORDER BY entry_time').fetchall()
         counts = dict(conn.execute('SELECT event_type, COUNT(*) FROM recognition_events GROUP BY event_type').fetchall())
