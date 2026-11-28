@@ -266,6 +266,31 @@ def get_inside_people():
 
 # =========================
 # =========================
+def get_inside_persons_with_data():
+    """Retrieve person_id and deserialized person data for all currently inside people in a single JOIN query."""
+    with closing(connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT ip.person_id, pm.person_data
+            FROM inside_people ip
+            JOIN person_master pm ON ip.person_id = pm.person_id
+            """
+        )
+        rows = cur.fetchall()
+
+    results = []
+    for pid, data_str in rows:
+        try:
+            results.append((pid, json.loads(data_str)))
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+    return results
+
+
+# =========================
+# =========================
 def save_log(
     event_type,
     message,
