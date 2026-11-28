@@ -1,0 +1,22 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# macOS metadata
+.DS_Store
+
+# SQLite database files
+*.db
+
+# Runtime output & debug crops
+debug_crops/
+judge_result.json
+
+# Temporary files
+*.tmp
