@@ -1,0 +1,17 @@
+# Deep Learning & Vision
+torch
+torchvision
+ultralytics
+paddlepaddle
+facenet-pytorch
+opencv-python
+numpy
+Pillow
+
+# YOLOv5 torch.hub dependencies
+pyyaml
+requests
+tqdm
+pandas
+matplotlib
+seaborn
