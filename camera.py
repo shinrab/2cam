@@ -1,9 +1,9 @@
 import cv2
 from database import init_db
-from tracker import update_tracker
 from config import CAMERA_INDEX
 
 def run_camera(mode, process, camera_index=CAMERA_INDEX):
+    from tracker import update_tracker
     init_db()
     processed = set()
     cap = cv2.VideoCapture(camera_index)
@@ -35,3 +35,32 @@ def run_camera(mode, process, camera_index=CAMERA_INDEX):
     finally:
         cap.release()
         cv2.destroyAllWindows()
+
+
+def start_camera(mode: str, camera_index: int = CAMERA_INDEX):
+    """Start camera processing loop for entry or exit mode."""
+    if mode == 'entry':
+        from entry_manager import process_entry
+        run_camera('entry', process_entry, camera_index)
+    elif mode == 'exit':
+        from exit_manager import process_exit
+        run_camera('exit', process_exit, camera_index)
+    else:
+        raise ValueError(f"Unknown camera mode: '{mode}'. Expected 'entry' or 'exit'.")
+
+
+def run_cli(default_mode=None):
+    """CLI runner supporting both unified mode (`--mode entry/exit`) and individual scripts."""
+    import argparse
+    parser = argparse.ArgumentParser(description=f"{default_mode.title() if default_mode else 'Unified'} Camera Runner")
+    if not default_mode:
+        parser.add_argument('--mode', choices=['entry', 'exit'], required=True, help="Camera mode: entry or exit")
+    parser.add_argument('--camera', type=int, default=CAMERA_INDEX, help="Camera device index")
+    args = parser.parse_args()
+
+    mode = default_mode or args.mode
+    start_camera(mode, args.camera)
+
+
+if __name__ == '__main__':
+    run_cli()

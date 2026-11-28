@@ -1,23 +1,27 @@
 from database import (get_inside_persons_with_data, leave_store,
                       save_recognition_event)
 from feature_extractor import extract_person_feature
-from matching import compare_candidates
-from config import MATCH_THRESHOLD
+from matching import match_candidates
+
 
 def process_exit(frame_rgb, bbox, track_id=None):
     feature = extract_person_feature(frame_rgb, bbox)
     if feature is None:
         return {'status': 'NO_FEATURE', 'person_id': None, 'score': 0.0}
-    comparisons, best = compare_candidates(feature, get_inside_persons_with_data(), "EXIT")
-    score = best['total_score'] if best else 0.0
-    best_id = best['person_id'] if best else None
-    if best is not None and score >= MATCH_THRESHOLD:
-        leave_store(best_id)
-        save_recognition_event('EXIT', best_id, track_id, best_id,
-                               best, comparisons)
-        print(f'[EXIT] matched={best_id} total={score:.3f}')
-        return {'status': 'EXIT', 'person_id': best_id, 'score': score}
-    save_recognition_event('UNKNOWN_EXIT', None, track_id, best_id,
-                           best, comparisons)
-    print(f'[UNKNOWN EXIT] best={best_id} score={score:.3f}')
-    return {'status': 'UNKNOWN', 'person_id': None, 'score': score}
+
+    match = match_candidates(feature, get_inside_persons_with_data(), "EXIT")
+    if match.is_matched:
+        leave_store(match.best_id)
+        event = 'EXIT'
+        status = 'EXIT'
+        person_id = match.best_id
+    else:
+        event = 'UNKNOWN_EXIT'
+        status = 'UNKNOWN'
+        person_id = None
+
+    save_recognition_event(event, person_id, track_id, match.best_id,
+                           match.best, match.comparisons)
+    print(f'[{event}] matched={match.best_id} total={match.score:.3f}' if match.is_matched
+          else f'[{event}] best={match.best_id} score={match.score:.3f}')
+    return {'status': status, 'person_id': person_id, 'score': match.score}
