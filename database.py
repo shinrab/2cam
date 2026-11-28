@@ -4,6 +4,7 @@ from datetime import datetime
 from config import DB_PATH
 from contextlib import closing
 
+
 def connect():
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.execute("PRAGMA busy_timeout = 5000;")
@@ -13,106 +14,92 @@ def connect():
 # =========================
 # =========================
 def init_db():
+    with closing(connect()) as conn, conn:
+        conn.execute("PRAGMA journal_mode = WAL;")
 
-    conn = connect()
-    cur = conn.cursor()
-    cur.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS inside_people (
+            person_id INTEGER PRIMARY KEY,
+            entry_time TEXT NOT NULL
+        )
+        """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS inside_people (
-        person_id INTEGER PRIMARY KEY,
-        entry_time TEXT NOT NULL
-    )
-    """)
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS event_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            message TEXT NOT NULL,
+            data TEXT,
+            created_at TEXT NOT NULL
+        )
+        """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS event_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        event_type TEXT NOT NULL,
-        message TEXT NOT NULL,
-        data TEXT,
-        created_at TEXT NOT NULL
-    )
-    """)
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS person_master (
+            person_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_data TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS person_master (
-        person_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        person_data TEXT NOT NULL,
-        created_at TEXT NOT NULL
-    )
-    """)
-
-    cur.execute("""CREATE TABLE IF NOT EXISTS recognition_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        event_type TEXT NOT NULL,
-        person_id INTEGER,
-        track_id INTEGER,
-        best_candidate_id INTEGER,
-        total_score REAL,
-        reid_similarity REAL,
-        face_similarity REAL,
-        color_score REAL,
-        attribute_score REAL,
-        time_score REAL,
-        candidate_scores TEXT,
-        created_at TEXT NOT NULL
-    )""")
-    conn.commit()
-    conn.close()
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS recognition_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            person_id INTEGER,
+            track_id INTEGER,
+            best_candidate_id INTEGER,
+            total_score REAL,
+            reid_similarity REAL,
+            face_similarity REAL,
+            color_score REAL,
+            attribute_score REAL,
+            time_score REAL,
+            candidate_scores TEXT,
+            created_at TEXT NOT NULL
+        )
+        """)
 
 
 # =========================
 # =========================
 def save_person(person):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        INSERT INTO person_master
-        (person_data, created_at)
-        VALUES (?, ?)
-        """,
-        (
-            json.dumps(person, ensure_ascii=False),
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with closing(connect()) as conn, conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO person_master
+            (person_data, created_at)
+            VALUES (?, ?)
+            """,
+            (
+                json.dumps(person, ensure_ascii=False),
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            )
         )
-    )
-
-    person_id = cur.lastrowid
-
-    conn.commit()
-    conn.close()
-
-    return person_id
+        return cur.lastrowid
 
 
 # =========================
 # =========================
 def load_all_persons():
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute("""
-    SELECT person_id, person_data
-    FROM person_master
-    """)
-
-    rows = cur.fetchall()
-
-    conn.close()
+    with closing(connect()) as conn:
+        cur = conn.cursor()
+        cur.execute("""
+        SELECT person_id, person_data
+        FROM person_master
+        """)
+        rows = cur.fetchall()
 
     persons = []
-
     for row in rows:
-
-        persons.append({
-            "person_id": row[0],
-            "person": json.loads(row[1])
-        })
+        try:
+            persons.append({
+                "person_id": row[0],
+                "person": json.loads(row[1])
+            })
+        except (json.JSONDecodeError, TypeError):
+            continue
 
     return persons
 
@@ -120,71 +107,58 @@ def load_all_persons():
 # =========================
 # =========================
 def get_person(person_id):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        SELECT person_data
-        FROM person_master
-        WHERE person_id=?
-        """,
-        (person_id,)
-    )
-
-    row = cur.fetchone()
-
-    conn.close()
+    with closing(connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT person_data
+            FROM person_master
+            WHERE person_id=?
+            """,
+            (person_id,)
+        )
+        row = cur.fetchone()
 
     if row is None:
         return None
 
-    return json.loads(row[0])
+    try:
+        return json.loads(row[0])
+    except (json.JSONDecodeError, TypeError):
+        return None
 
 
 # =========================
 # =========================
 def update_person(person_id, person):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        UPDATE person_master
-        SET person_data=?
-        WHERE person_id=?
-        """,
-        (
-            json.dumps(person, ensure_ascii=False),
-            person_id
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            """
+            UPDATE person_master
+            SET person_data=?
+            WHERE person_id=?
+            """,
+            (
+                json.dumps(person, ensure_ascii=False),
+                person_id
+            )
         )
-    )
-
-    conn.commit()
-    conn.close()
 
 
 # =========================
 # =========================
 def is_inside(person_id):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        SELECT COUNT(*)
-        FROM inside_people
-        WHERE person_id=?
-        """,
-        (person_id,)
-    )
-
-    count = cur.fetchone()[0]
-
-    conn.close()
+    with closing(connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT COUNT(*)
+            FROM inside_people
+            WHERE person_id=?
+            """,
+            (person_id,)
+        )
+        count = cur.fetchone()[0]
 
     return count > 0
 
@@ -192,76 +166,50 @@ def is_inside(person_id):
 # =========================
 # =========================
 def enter_store(person_id):
-
     if is_inside(person_id):
         return
 
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        INSERT INTO inside_people
-        (person_id, entry_time)
-        VALUES (?, ?)
-        """,
-        (
-            person_id,
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            """
+            INSERT INTO inside_people
+            (person_id, entry_time)
+            VALUES (?, ?)
+            """,
+            (
+                person_id,
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            )
         )
-    )
-
-    conn.commit()
-    conn.close()
 
 
 # =========================
 # =========================
 def leave_store(person_id):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        DELETE FROM inside_people
-        WHERE person_id=?
-        """,
-        (person_id,)
-    )
-
-    conn.commit()
-    conn.close()
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            """
+            DELETE FROM inside_people
+            WHERE person_id=?
+            """,
+            (person_id,)
+        )
 
 
 # =========================
 # =========================
 def get_inside_people():
+    with closing(connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT person_id, entry_time
+            FROM inside_people
+            """
+        )
+        rows = cur.fetchall()
 
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        SELECT person_id, entry_time
-        FROM inside_people
-        """
-    )
-
-    rows = cur.fetchall()
-
-    conn.close()
-
-    people = []
-
-    for row in rows:
-
-        people.append({
-            "person_id": row[0],
-            "entry_time": row[1]
-        })
-
-    return people
+    return [{"person_id": row[0], "entry_time": row[1]} for row in rows]
 
 
 # =========================
@@ -296,36 +244,31 @@ def save_log(
     message,
     data=None
 ):
-
-    conn = connect()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        INSERT INTO event_logs
-        (
-            event_type,
-            message,
-            data,
-            created_at
-        )
-        VALUES (?, ?, ?, ?)
-        """,
-        (
-            event_type,
-            message,
-            json.dumps(
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            """
+            INSERT INTO event_logs
+            (
+                event_type,
+                message,
                 data,
-                ensure_ascii=False
-            ) if data else None,
-            datetime.now().strftime(
-                "%Y-%m-%d %H:%M:%S"
+                created_at
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                event_type,
+                message,
+                json.dumps(
+                    data,
+                    ensure_ascii=False
+                ) if data else None,
+                datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
             )
         )
-    )
 
-    conn.commit()
-    conn.close()
 
 # Detailed, persistent audit log. Never store biometric vectors in this table.
 def save_recognition_event(event_type, person_id=None, track_id=None,
