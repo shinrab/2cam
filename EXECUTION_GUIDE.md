@@ -15,7 +15,28 @@ source .venv/bin/activate
 ./install.sh
 ```
 
-### Windows
+### Windows (PowerShell・LF環境対応)
+PowerShell では LF 改行のまま動作する `.ps1` スクリプトを使用します（初回のみ一時的にスクリプト実行を許可します）。
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\create_venv.ps1
+.\.venv\Scripts\Activate.ps1
+.\install.ps1
+```
+
+> [!TIP]
+> スクリプトを使わず PowerShell から直接セットアップする場合は以下を順に実行してください。
+> ```powershell
+> py -3.12 -m venv .venv
+> Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+> .\.venv\Scripts\Activate.ps1
+> python -m pip install --upgrade pip
+> pip install -r requirements.txt
+> python download_models.py
+> ```
+
+### Windows (コマンドプロンプト / cmd)
+※ `.bat` ファイルが読み込めない場合は、上記の PowerShell 手順をご利用ください。
 ```cmd
 create_venv.bat
 .venv\Scripts\activate.bat
@@ -81,4 +102,4 @@ python monitor.py
 * **同一人物なのに照合失敗する (`UNKNOWN EXIT`)**:
   * 明るい場所で入場時と似た角度・距離で映るか、[config.py](config.py) の `MATCH_THRESHOLD` を `0.70` に下げて調整してください。
 * **`ModuleNotFoundError` が出る**:
-  * 仮想環境が有効になっていません。再度 `source .venv/bin/activate`（Windowsは `.venv\Scripts\activate.bat`）を実行してください。
+  * 仮想環境が有効になっていません。再度 `source .venv/bin/activate`（Windows PowerShell は `.\.venv\Scripts\Activate.ps1`、cmd は `.venv\Scripts\activate.bat`）を実行してください。

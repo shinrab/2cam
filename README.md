@@ -15,7 +15,14 @@
   source .venv/bin/activate
   ./install.sh
   ```
-* **Windows**:
+* **Windows (PowerShell・LF環境対応)**:
+  ```powershell
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+  .\create_venv.ps1
+  .\.venv\Scripts\Activate.ps1
+  .\install.ps1
+  ```
+* **Windows (コマンドプロンプト)**:
   ```cmd
   create_venv.bat
   .venv\Scripts\activate.bat
